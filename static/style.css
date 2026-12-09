@@ -243,3 +243,30 @@ footer {
         flex-direction: column;
     }
 }
+/* BOLD BOTANIX LOGO */
+.logo {
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    text-decoration: none;
+    color: #173f2b;
+    font-weight: 900;
+}
+
+.logo-text {
+    font-size: 30px;
+    font-weight: 900;
+    letter-spacing: 2px;
+    color: #173f2b;
+    line-height: 1;
+}
+
+.logo-icon {
+    font-size: 32px;
+    color: #477b45;
+    font-weight: bold;
+}
+
+.logo:hover {
+    color: #477b45;
+}
