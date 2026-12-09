@@ -22,6 +22,8 @@ def setup_database():
                 species TEXT DEFAULT ''
             )
         """)
+        setup_database()
+        
         con.execute("""
             CREATE TABLE IF NOT EXISTS reminders (
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
