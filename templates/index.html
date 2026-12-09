@@ -1,0 +1,176 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="theme-color" content="#263d30">
+    <title>Botanix | Plant Care Studio</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+
+<header class="topbar">
+    <a class="brand" href="/">BOTANIX<span>.</span></a>
+    <nav>
+        <a href="#dashboard">Dashboard</a>
+        <a href="#my-plants">My Plants</a>
+        <a href="#reminders">Reminders</a>
+    </nav>
+    <span class="top-note">A little care goes a long way.</span>
+</header>
+
+<main>
+    <section class="hero">
+        <div class="hero-content">
+            <p class="eyebrow">YOUR PERSONAL PLANT CARE SPACE</p>
+            <h1>Grow something<br><em>beautiful.</em></h1>
+            <p class="hero-description">
+                A calmer way to care for your plants.
+                Keep track of watering, feeding and every little thing
+                that helps them thrive.
+            </p>
+            <a class="primary-button" href="#my-plants">Explore your garden</a>
+        </div>
+        <div class="hero-art">
+            <div class="hero-circle"></div>
+            <div class="plant-illustration">🌿</div>
+            <span class="art-caption">Grow with intention.</span>
+        </div>
+    </section>
+
+    <section id="dashboard" class="dashboard-section">
+        <div class="section-heading">
+            <div>
+                <p class="eyebrow">YOUR OVERVIEW</p>
+                <h2>A garden of your own</h2>
+            </div>
+            <p id="today-date" class="today-date"></p>
+        </div>
+
+        <div class="stats-grid">
+            <article class="stat-card">
+                <span class="stat-icon">🌱</span>
+                <p>Total plants</p>
+                <h3 id="plant-count">0</h3>
+            </article>
+            <article class="stat-card">
+                <span class="stat-icon">🗓️</span>
+                <p>Total reminders</p>
+                <h3 id="reminder-count">0</h3>
+            </article>
+            <article class="stat-card">
+                <span class="stat-icon">💧</span>
+                <p>Due today or overdue</p>
+                <h3 id="due-count">0</h3>
+            </article>
+        </div>
+    </section>
+
+    <section id="my-plants" class="content-section">
+        <div class="section-heading">
+            <div>
+                <p class="eyebrow">THE GREEN COLLECTION</p>
+                <h2>My plants</h2>
+                <p class="section-description">Every plant has its own little story.</p>
+            </div>
+        </div>
+
+        <div class="form-card">
+            <h3>Add a new plant</h3>
+            <form id="plant-form">
+                <div class="form-grid">
+                    <label>
+                        Plant name
+                        <input type="text" id="plant-name" placeholder="e.g. My Rose" required>
+                    </label>
+                    <label>
+                        Plant type
+                        <input type="text" id="plant-species" placeholder="e.g. Rose, Succulent">
+                    </label>
+                </div>
+                <button class="primary-button" type="submit">+ Add plant</button>
+                <p id="plant-message" class="form-message"></p>
+            </form>
+        </div>
+
+        <div id="plant-list" class="plant-grid">
+            <p class="empty-state">Your plant collection will appear here.</p>
+        </div>
+    </section>
+
+    <section id="reminders" class="content-section reminder-section">
+        <div class="section-heading">
+            <div>
+                <p class="eyebrow">NEVER MISS A LITTLE THING</p>
+                <h2>Care reminders</h2>
+                <p class="section-description">Create a schedule for your plants.</p>
+            </div>
+        </div>
+
+        <div class="form-card">
+            <h3>Create a reminder</h3>
+            <form id="reminder-form">
+                <div class="form-grid">
+                    <label>
+                        Choose plant
+                        <select id="reminder-plant" required>
+                            <option value="">Add a plant first</option>
+                        </select>
+                    </label>
+
+                    <label>
+                        Care activity
+                        <select id="reminder-task" required>
+                            <option value="">Choose activity</option>
+                            <option value="Watering">Watering 💧</option>
+                            <option value="Fertilizing">Fertilizing 🌿</option>
+                            <option value="Pruning">Pruning ✂️</option>
+                            <option value="Repotting">Repotting 🪴</option>
+                            <option value="Custom care">Custom care ✨</option>
+                        </select>
+                    </label>
+
+                    <label>
+                        First due date
+                        <input type="date" id="reminder-date" required>
+                    </label>
+
+                    <label>
+                        Repeat every (days)
+                        <input type="number" id="reminder-interval" min="0" value="3" required>
+                        <small>Enter 0 for a one-time reminder.</small>
+                    </label>
+                </div>
+
+                <button class="primary-button" type="submit">+ Save reminder</button>
+                <p id="reminder-message" class="form-message"></p>
+            </form>
+        </div>
+
+        <div class="reminder-heading">
+            <h3>Your care schedule</h3>
+            <button id="notification-button" class="secondary-button" type="button">
+                Enable notifications
+            </button>
+        </div>
+
+        <div id="reminder-list" class="reminder-list">
+            <p class="empty-state">Your reminders will appear here.</p>
+        </div>
+    </section>
+
+    <section class="closing-note">
+        <span>✿</span>
+        <h2>Little steps. Lush results.</h2>
+        <p>Give your plants the care they deserve, one day at a time.</p>
+    </section>
+</main>
+
+<footer>
+    <a class="brand" href="/">BOTANIX<span>.</span></a>
+    <p>Made with care for every growing thing.</p>
+</footer>
+
+<script src="{{ url_for('static', filename='script.js') }}"></script>
+</body>
+</html>
