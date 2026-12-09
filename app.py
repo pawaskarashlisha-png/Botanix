@@ -1,50 +1,46 @@
-from flask import Flask, render_template, request, jsonify
-import sqlite3
-from datetime import date, timedelta
 import os
+import json
+import threading
+from datetime import date, timedelta
+from flask import Flask, render_template, request, jsonify
 
 app = Flask(__name__)
 
-DATABASE = "botanix.db"
+DATA_FOLDER = os.path.join(app.instance_path, "data")
+DATA_FILE = os.path.join(DATA_FOLDER, "botanix.json")
+
+os.makedirs(DATA_FOLDER, exist_ok=True)
+
+lock = threading.RLock()
 
 
-def get_db():
-    conn = sqlite3.connect(DATABASE)
-    conn.row_factory = sqlite3.Row
-    return conn
+def load_data():
+    with lock:
+        if not os.path.exists(DATA_FILE):
+            return {"plants": [], "reminders": [], "next_id": 1}
+
+        try:
+            with open(DATA_FILE, "r", encoding="utf-8") as file:
+                data = json.load(file)
+
+            data.setdefault("plants", [])
+            data.setdefault("reminders", [])
+            data.setdefault("next_id", 1)
+            return data
+
+        except (json.JSONDecodeError, OSError):
+            app.logger.exception("Could not read Botanix data")
+            return {"plants": [], "reminders": [], "next_id": 1}
 
 
-def setup_database():
-    conn = get_db()
+def save_data(data):
+    with lock:
+        temporary_file = DATA_FILE + ".tmp"
 
-    conn.execute("""
-        CREATE TABLE IF NOT EXISTS plants (
-            id INTEGER PRIMARY KEY AUTOINCREMENT,
-            name TEXT NOT NULL,
-            image TEXT,
-            watering_days INTEGER DEFAULT 3,
-            next_watering TEXT
-        )
-    """)
+        with open(temporary_file, "w", encoding="utf-8") as file:
+            json.dump(data, file, indent=4)
 
-    conn.execute("""
-        CREATE TABLE IF NOT EXISTS reminders (
-            id INTEGER PRIMARY KEY AUTOINCREMENT,
-            plant_id INTEGER NOT NULL,
-            task TEXT NOT NULL,
-            due_date TEXT NOT NULL,
-            repeat_days INTEGER DEFAULT 0,
-            completed INTEGER DEFAULT 0,
-            FOREIGN KEY (plant_id) REFERENCES plants(id)
-        )
-    """)
-
-    conn.commit()
-    conn.close()
-
-
-# Create database tables when the app starts
-setup_database()
+        os.replace(temporary_file, DATA_FILE)
 
 
 @app.route("/")
@@ -54,150 +50,200 @@ def home():
 
 @app.route("/api/plants", methods=["GET", "POST"])
 def plants():
-    conn = get_db()
+    if request.method == "GET":
+        data = load_data()
+        return jsonify(data["plants"])
 
-    if request.method == "POST":
-        data = request.get_json()
+    data = request.get_json(silent=True) or {}
 
-        name = data.get("name", "").strip()
-        if not name:
-            conn.close()
-            return jsonify({"error": "Plant name is required"}), 400
+    name = str(data.get("name", "")).strip()
+    image = str(data.get("image", "")).strip()
 
-        image = data.get("image", "")
-        watering_days = max(1, int(data.get("watering_days", 3)))
-        next_date = (date.today() + timedelta(days=watering_days)).isoformat()
+    try:
+        watering_days = int(data.get("watering_days", 3))
+    except (TypeError, ValueError):
+        return jsonify({"error": "Invalid watering interval"}), 400
 
-        cursor = conn.execute("""
-            INSERT INTO plants (name, image, watering_days, next_watering)
-            VALUES (?, ?, ?, ?)
-        """, (name, image, watering_days, next_date))
+    if not name:
+        return jsonify({"error": "Please enter a plant name"}), 400
 
-        plant_id = cursor.lastrowid
+    if not 1 <= watering_days <= 365:
+        return jsonify({"error": "Watering interval must be 1 to 365 days"}), 400
 
-        conn.execute("""
-            INSERT INTO reminders (plant_id, task, due_date, repeat_days)
-            VALUES (?, ?, ?, ?)
-        """, (plant_id, "Watering", next_date, watering_days))
+    with lock:
+        stored = load_data()
 
-        conn.commit()
-        conn.close()
+        plant_id = stored["next_id"]
+        stored["next_id"] += 1
 
-        return jsonify({"message": "Plant added successfully"}), 201
+        next_date = (
+            date.today() + timedelta(days=watering_days)
+        ).isoformat()
 
-    rows = conn.execute("SELECT * FROM plants ORDER BY id DESC").fetchall()
-    result = [dict(row) for row in rows]
-    conn.close()
+        plant = {
+            "id": plant_id,
+            "name": name,
+            "image": image,
+            "watering_days": watering_days,
+            "next_watering": next_date
+        }
 
-    return jsonify(result)
+        stored["plants"].append(plant)
+
+        stored["reminders"].append({
+            "id": stored["next_id"],
+            "plant_id": plant_id,
+            "plant_name": name,
+            "task": "Watering",
+            "due_date": next_date,
+            "repeat_days": watering_days,
+            "completed": 0
+        })
+
+        stored["next_id"] += 1
+        save_data(stored)
+
+    return jsonify({
+        "message": "Plant added successfully",
+        "plant": plant
+    }), 201
 
 
 @app.route("/api/plants/<int:plant_id>", methods=["DELETE"])
 def delete_plant(plant_id):
-    conn = get_db()
+    with lock:
+        stored = load_data()
 
-    conn.execute("DELETE FROM reminders WHERE plant_id = ?", (plant_id,))
-    conn.execute("DELETE FROM plants WHERE id = ?", (plant_id,))
+        original_count = len(stored["plants"])
 
-    conn.commit()
-    conn.close()
+        stored["plants"] = [
+            p for p in stored["plants"] if p["id"] != plant_id
+        ]
 
-    return jsonify({"message": "Plant deleted"})
+        if len(stored["plants"]) == original_count:
+            return jsonify({"error": "Plant not found"}), 404
+
+        stored["reminders"] = [
+            r for r in stored["reminders"]
+            if r["plant_id"] != plant_id
+        ]
+
+        save_data(stored)
+
+    return jsonify({"message": "Plant deleted successfully"})
 
 
 @app.route("/api/reminders", methods=["GET", "POST"])
 def reminders():
-    conn = get_db()
+    if request.method == "GET":
+        stored = load_data()
+        return jsonify(sorted(
+            stored["reminders"],
+            key=lambda r: r["due_date"]
+        ))
 
-    if request.method == "POST":
-        data = request.get_json()
+    data = request.get_json(silent=True) or {}
 
-        plant_id = data.get("plant_id")
-        task = data.get("task", "").strip()
-        due_date = data.get("due_date")
-        repeat_days = max(0, int(data.get("repeat_days", 0)))
+    try:
+        plant_id = int(data.get("plant_id"))
+        repeat_days = int(data.get("repeat_days", 0))
+    except (TypeError, ValueError):
+        return jsonify({"error": "Invalid reminder details"}), 400
 
-        if not plant_id or not task or not due_date:
-            conn.close()
-            return jsonify({"error": "Please fill all required fields"}), 400
+    task = str(data.get("task", "")).strip()
+    due_date = str(data.get("due_date", "")).strip()
 
-        plant = conn.execute(
-            "SELECT id FROM plants WHERE id = ?", (plant_id,)
-        ).fetchone()
+    if not task or not due_date:
+        return jsonify({"error": "Fill all required fields"}), 400
+
+    try:
+        date.fromisoformat(due_date)
+    except ValueError:
+        return jsonify({"error": "Invalid date"}), 400
+
+    if not 0 <= repeat_days <= 365:
+        return jsonify({"error": "Invalid repeat interval"}), 400
+
+    with lock:
+        stored = load_data()
+
+        plant = next(
+            (p for p in stored["plants"] if p["id"] == plant_id),
+            None
+        )
 
         if not plant:
-            conn.close()
             return jsonify({"error": "Plant not found"}), 404
 
-        conn.execute("""
-            INSERT INTO reminders
-            (plant_id, task, due_date, repeat_days)
-            VALUES (?, ?, ?, ?)
-        """, (plant_id, task, due_date, repeat_days))
+        reminder_id = stored["next_id"]
+        stored["next_id"] += 1
 
-        conn.commit()
-        conn.close()
+        reminder = {
+            "id": reminder_id,
+            "plant_id": plant_id,
+            "plant_name": plant["name"],
+            "task": task,
+            "due_date": due_date,
+            "repeat_days": repeat_days,
+            "completed": 0
+        }
 
-        return jsonify({"message": "Reminder added"}), 201
+        stored["reminders"].append(reminder)
+        save_data(stored)
 
-    rows = conn.execute("""
-        SELECT reminders.*, plants.name AS plant_name
-        FROM reminders
-        JOIN plants ON reminders.plant_id = plants.id
-        ORDER BY reminders.due_date ASC
-    """).fetchall()
-
-    result = [dict(row) for row in rows]
-    conn.close()
-
-    return jsonify(result)
+    return jsonify({
+        "message": "Reminder added successfully",
+        "reminder": reminder
+    }), 201
 
 
 @app.route("/api/reminders/<int:reminder_id>/complete", methods=["POST"])
 def complete_reminder(reminder_id):
-    conn = get_db()
+    with lock:
+        stored = load_data()
 
-    reminder = conn.execute(
-        "SELECT * FROM reminders WHERE id = ?", (reminder_id,)
-    ).fetchone()
+        reminder = next(
+            (r for r in stored["reminders"] if r["id"] == reminder_id),
+            None
+        )
 
-    if not reminder:
-        conn.close()
-        return jsonify({"error": "Reminder not found"}), 404
+        if not reminder:
+            return jsonify({"error": "Reminder not found"}), 404
 
-    if reminder["repeat_days"] > 0:
-        next_date = (
-            date.today() + timedelta(days=reminder["repeat_days"])
-        ).isoformat()
+        if reminder["repeat_days"] > 0:
+            next_date = (
+                date.today() +
+                timedelta(days=reminder["repeat_days"])
+            ).isoformat()
 
-        conn.execute("""
-            UPDATE reminders
-            SET due_date = ?, completed = 0
-            WHERE id = ?
-        """, (next_date, reminder_id))
-    else:
-        conn.execute("""
-            UPDATE reminders SET completed = 1 WHERE id = ?
-        """, (reminder_id,))
+            reminder["due_date"] = next_date
+            reminder["completed"] = 0
+        else:
+            reminder["completed"] = 1
 
-    conn.commit()
-    conn.close()
+        save_data(stored)
 
-    return jsonify({"message": "Reminder updated"})
+    return jsonify({"message": "Reminder updated successfully"})
 
 
 @app.route("/api/reminders/<int:reminder_id>", methods=["DELETE"])
 def delete_reminder(reminder_id):
-    conn = get_db()
+    with lock:
+        stored = load_data()
 
-    conn.execute(
-        "DELETE FROM reminders WHERE id = ?", (reminder_id,)
-    )
+        original_count = len(stored["reminders"])
 
-    conn.commit()
-    conn.close()
+        stored["reminders"] = [
+            r for r in stored["reminders"]
+            if r["id"] != reminder_id
+        ]
 
-    return jsonify({"message": "Reminder deleted"})
+        if len(stored["reminders"]) == original_count:
+            return jsonify({"error": "Reminder not found"}), 404
+
+        save_data(stored)
+
+    return jsonify({"message": "Reminder deleted successfully"})
 
 
 if __name__ == "__main__":
