@@ -22,7 +22,7 @@ def setup_database():
                 species TEXT DEFAULT ''
             )
         """)
-        setup_database()
+        
         
         con.execute("""
             CREATE TABLE IF NOT EXISTS reminders (
@@ -34,6 +34,7 @@ def setup_database():
                 completed INTEGER DEFAULT 0
             )
         """)
+        setup_database()
 
 
 @app.route("/")
