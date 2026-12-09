@@ -1,0 +1,245 @@
+@import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Playfair+Display:wght@500;600;700&display=swap');
+
+:root {
+    --green: #385b43;
+    --dark-green: #243e2d;
+    --light-green: #e9f0e7;
+    --cream: #faf8f1;
+    --white: #ffffff;
+    --text: #303b32;
+    --muted: #788278;
+    --border: #e5e9e1;
+    --shadow: 0 8px 28px rgba(39, 65, 45, 0.08);
+}
+
+* {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+}
+
+body {
+    font-family: 'DM Sans', sans-serif;
+    background: var(--cream);
+    color: var(--text);
+    line-height: 1.6;
+}
+
+header {
+    background: var(--white);
+    padding: 20px 7%;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    border-bottom: 1px solid var(--border);
+}
+
+header h1,
+.logo {
+    font-family: 'Playfair Display', serif;
+    color: var(--green);
+    font-size: 30px;
+}
+
+header a {
+    color: var(--green);
+    text-decoration: none;
+    margin-left: 20px;
+}
+
+main {
+    width: 86%;
+    max-width: 1200px;
+    margin: 40px auto;
+}
+
+h1, h2, h3, h4 {
+    color: var(--dark-green);
+}
+
+h2 {
+    font-family: 'Playfair Display', serif;
+    font-size: 28px;
+    margin-bottom: 18px;
+}
+
+p {
+    color: var(--muted);
+}
+
+section {
+    margin-bottom: 35px;
+}
+
+.dashboard,
+.stats,
+.stats-container {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+    gap: 18px;
+    margin: 25px 0;
+}
+
+.stat-card,
+.card,
+.plant-card,
+.reminder-card,
+.form-card {
+    background: var(--white);
+    padding: 24px;
+    border-radius: 18px;
+    border: 1px solid var(--border);
+    box-shadow: var(--shadow);
+}
+
+.stat-card h3 {
+    font-size: 30px;
+    color: var(--green);
+}
+
+form {
+    background: var(--white);
+    padding: 25px;
+    border-radius: 18px;
+    border: 1px solid var(--border);
+    box-shadow: var(--shadow);
+    display: grid;
+    gap: 15px;
+    margin-bottom: 25px;
+}
+
+label {
+    font-weight: 600;
+    color: var(--dark-green);
+}
+
+input,
+select,
+textarea {
+    width: 100%;
+    padding: 13px 15px;
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    font: inherit;
+    background: #fff;
+    color: var(--text);
+    outline: none;
+}
+
+input:focus,
+select:focus,
+textarea:focus {
+    border-color: var(--green);
+    box-shadow: 0 0 0 3px rgba(56, 91, 67, 0.1);
+}
+
+button {
+    background: var(--green);
+    color: white;
+    border: none;
+    padding: 12px 20px;
+    border-radius: 10px;
+    font: inherit;
+    font-weight: 600;
+    cursor: pointer;
+    transition: 0.2s ease;
+}
+
+button:hover {
+    background: var(--dark-green);
+    transform: translateY(-1px);
+}
+
+.plant-list,
+#plant-list,
+#reminder-list {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+    gap: 18px;
+}
+
+.plant-card h3 {
+    font-family: 'Playfair Display', serif;
+    font-size: 22px;
+    margin: 10px 0;
+}
+
+.plant-symbol {
+    font-size: 38px;
+    margin-bottom: 10px;
+}
+
+.reminder-card {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: center;
+    gap: 15px;
+}
+
+.reminder-card h4 {
+    font-size: 17px;
+    margin-bottom: 8px;
+}
+
+.reminder-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+
+.complete-button {
+    background: #547b58;
+}
+
+.delete-button {
+    background: #a65b50;
+}
+
+.empty-state {
+    background: var(--light-green);
+    padding: 25px;
+    border-radius: 14px;
+    text-align: center;
+    grid-column: 1 / -1;
+}
+
+#plant-message,
+#reminder-message {
+    font-size: 14px;
+    font-weight: 600;
+}
+
+#notification-button {
+    background: #718b65;
+}
+
+footer {
+    text-align: center;
+    padding: 30px 15px;
+    color: var(--muted);
+    border-top: 1px solid var(--border);
+    margin-top: 50px;
+}
+
+@media (max-width: 650px) {
+    header {
+        padding: 18px 5%;
+        flex-wrap: wrap;
+        gap: 12px;
+    }
+
+    main {
+        width: 92%;
+        margin: 25px auto;
+    }
+
+    h2 {
+        font-size: 24px;
+    }
+
+    .reminder-card {
+        align-items: flex-start;
+        flex-direction: column;
+    }
+}
