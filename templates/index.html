@@ -1,407 +1,617 @@
-```html
+
 <!DOCTYPE html>
 <html lang="en">
-
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <meta name="theme-color" content="#263d30">
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Botanix | Plant Care Studio</title>
 
-    <title>Botanix | Plant Care Studio</title>
+<style>
+* { box-sizing: border-box; }
 
-    <link rel="stylesheet"
-          href="{{ url_for('static', filename='style.css') }}">
+body {
+    margin: 0;
+    font-family: Arial, sans-serif;
+    background: #f3f7f1;
+    color: #263b2b;
+}
+
+header {
+    background: #244b35;
+    color: white;
+    padding: 24px 7%;
+}
+
+header h1 { margin: 0; font-size: 30px; }
+header p { margin-bottom: 0; color: #dcebdd; }
+
+main {
+    width: 90%;
+    max-width: 1100px;
+    margin: 30px auto;
+}
+
+.stats {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 15px;
+    margin-bottom: 25px;
+}
+
+.stat, .panel {
+    background: white;
+    border-radius: 13px;
+    padding: 22px;
+    box-shadow: 0 3px 14px #0000000b;
+}
+
+.stat strong {
+    display: block;
+    font-size: 28px;
+    color: #34744a;
+    margin-top: 8px;
+}
+
+.panel { margin-bottom: 22px; }
+.panel h2 { margin-top: 0; color: #28563a; }
+
+input, select {
+    width: 100%;
+    padding: 12px;
+    margin: 7px 0 14px;
+    border: 1px solid #cbd8ca;
+    border-radius: 7px;
+    font-size: 15px;
+    background: white;
+}
+
+button {
+    border: 0;
+    padding: 11px 17px;
+    border-radius: 7px;
+    background: #34744a;
+    color: white;
+    cursor: pointer;
+    font-size: 14px;
+    margin: 4px;
+}
+
+button:hover { background: #245b37; }
+button:disabled { opacity: .6; cursor: wait; }
+
+.delete { background: #b94b43; }
+.complete { background: #557e5c; }
+.stop { background: #b94b43; }
+
+.grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+    gap: 15px;
+}
+
+.plant-card, .reminder-card {
+    background: #f7faf5;
+    border: 1px solid #e0e9df;
+    border-radius: 10px;
+    padding: 17px;
+    margin-bottom: 10px;
+}
+
+.plant-icon { font-size: 35px; }
+.plant-card h3 { margin-bottom: 5px; }
+
+.message {
+    min-height: 20px;
+    font-size: 14px;
+    margin: 8px 0;
+}
+
+.empty { color: #758275; }
+
+footer {
+    text-align: center;
+    padding: 25px;
+    color: #718071;
+}
+
+@media(max-width:600px) {
+    .stats { grid-template-columns: 1fr; }
+    main { width: 94%; }
+}
+</style>
 </head>
 
 <body>
 
-<header class="topbar">
-
-    <a class="logo" href="/">
-        <span class="logo-icon">✿</span>
-        <span class="logo-text">BOTANIX</span>
-    </a>
-
-    <nav>
-        <a href="#dashboard">Dashboard</a>
-        <a href="#my-plants">My Plants</a>
-        <a href="#reminders">Reminders</a>
-    </nav>
-
-    <span class="top-note">
-        A little care goes a long way.
-    </span>
-
+<header>
+    <h1>🌿 Botanix</h1>
+    <p>Your personal plant care and reminder studio</p>
 </header>
-
 
 <main>
 
-    <section class="hero">
-
-        <div class="hero-content">
-
-            <p class="eyebrow">
-                YOUR PERSONAL PLANT CARE SPACE
-            </p>
-
-            <h1>
-                Grow something<br>
-                <em>beautiful.</em>
-            </h1>
-
-            <p class="hero-description">
-                A calmer way to care for your plants.
-                Keep track of watering, feeding and every little thing
-                that helps them thrive.
-            </p>
-
-            <a class="primary-button" href="#my-plants">
-                Explore your garden
-            </a>
-
+    <div class="stats">
+        <div class="stat">
+            Total Plants
+            <strong id="plant-count">0</strong>
         </div>
-
-        <div class="hero-art">
-
-            <div class="hero-circle"></div>
-
-            <div class="plant-illustration">🌿</div>
-
-            <span class="art-caption">
-                Grow with intention.
-            </span>
-
+        <div class="stat">
+            Total Reminders
+            <strong id="reminder-count">0</strong>
         </div>
+        <div class="stat">
+            Due Today / Overdue
+            <strong id="due-count">0</strong>
+        </div>
+    </div>
 
+    <section class="panel">
+        <h2>📅 Today's Date</h2>
+        <p id="today-date"></p>
     </section>
 
-
-    <section id="dashboard" class="dashboard-section">
-
-        <div class="section-heading">
-
-            <div>
-
-                <p class="eyebrow">YOUR OVERVIEW</p>
-
-                <h2>A garden of your own</h2>
-
-            </div>
-
-            <p id="today-date" class="today-date"></p>
-
-        </div>
-
-
-        <div class="stats-grid">
-
-            <article class="stat-card">
-
-                <span class="stat-icon">🌱</span>
-
-                <p>Total plants</p>
-
-                <h3 id="plant-count">0</h3>
-
-            </article>
-
-
-            <article class="stat-card">
-
-                <span class="stat-icon">🗓️</span>
-
-                <p>Total reminders</p>
-
-                <h3 id="reminder-count">0</h3>
-
-            </article>
-
-
-            <article class="stat-card">
-
-                <span class="stat-icon">💧</span>
-
-                <p>Due today or overdue</p>
-
-                <h3 id="due-count">0</h3>
-
-            </article>
-
-        </div>
-
-    </section>
-
-
-
-    <section id="my-plants" class="content-section">
-
-        <div class="section-heading">
-
-            <div>
-
-                <p class="eyebrow">THE GREEN COLLECTION</p>
-
-                <h2>My plants</h2>
-
-                <p class="section-description">
-                    Every plant has its own little story.
-                </p>
-
-            </div>
-
-        </div>
-
-
-        <div class="form-card">
-
-            <h3>Add a new plant</h3>
-
-            <form id="plant-form">
-
-                <div class="form-grid">
-
-                    <label>
-                        Plant name
-
-                        <input
-                            type="text"
-                            id="plant-name"
-                            placeholder="e.g. My Rose"
-                            required
-                        >
-                    </label>
-
-
-                    <label>
-                        Plant type
-
-                        <input
-                            type="text"
-                            id="plant-species"
-                            placeholder="e.g. Rose, Succulent"
-                        >
-                    </label>
-
-                </div>
-
-
-                <button class="primary-button" type="submit">
-                    + Add plant
-                </button>
-
-                <p id="plant-message" class="form-message"></p>
-
-            </form>
-
-        </div>
-
-
-        <div id="plant-list" class="plant-grid">
-
-            <p class="empty-state">
-                Your plant collection will appear here.
-            </p>
-
-        </div>
-
-    </section>
-
-
-
-    <section id="reminders" class="content-section reminder-section">
-
-        <div class="section-heading">
-
-            <div>
-
-                <p class="eyebrow">NEVER MISS A LITTLE THING</p>
-
-                <h2>Care reminders</h2>
-
-                <p class="section-description">
-                    Create a schedule for your plants.
-                </p>
-
-            </div>
-
-        </div>
-
-
-        <div class="form-card">
-
-            <h3>Create a reminder</h3>
-
-            <form id="reminder-form">
-
-                <div class="form-grid">
-
-                    <label>
-                        Choose plant
-
-                        <select id="reminder-plant" required>
-
-                            <option value="">
-                                Add a plant first
-                            </option>
-
-                        </select>
-
-                    </label>
-
-
-                    <label>
-                        Care activity
-
-                        <select id="reminder-task" required>
-
-                            <option value="">
-                                Choose activity
-                            </option>
-
-                            <option value="Watering">
-                                Watering 💧
-                            </option>
-
-                            <option value="Fertilizing">
-                                Fertilizing 🌿
-                            </option>
-
-                            <option value="Pruning">
-                                Pruning ✂️
-                            </option>
-
-                            <option value="Repotting">
-                                Repotting 🪴
-                            </option>
-
-                            <option value="Custom care">
-                                Custom care ✨
-                            </option>
-
-                        </select>
-
-                    </label>
-
-
-                    <label>
-                        First due date
-
-                        <input
-                            type="date"
-                            id="reminder-date"
-                            required
-                        >
-
-                    </label>
-
-
-                    <label>
-                        Repeat every (days)
-
-                        <input
-                            type="number"
-                            id="reminder-interval"
-                            min="0"
-                            value="3"
-                            required
-                        >
-
-                        <small>
-                            Enter 0 for a one-time reminder.
-                        </small>
-
-                    </label>
-
-                </div>
-
-
-                <button class="primary-button" type="submit">
-                    + Save reminder
-                </button>
-
-                <p id="reminder-message" class="form-message"></p>
-
-            </form>
-
-        </div>
-
-
-
-        <div class="reminder-heading">
-
-            <h3>Your care schedule</h3>
-
-            <button
-                id="notification-button"
-                class="secondary-button"
-                type="button"
-            >
-                🔔 Enable Sound & Notifications
+    <section class="panel">
+        <h2>🪴 Add a New Plant</h2>
+
+        <form id="plant-form">
+            <label>Plant Name</label>
+            <input id="plant-name" type="text"
+                   placeholder="Example: Money Plant" required>
+
+            <label>Plant Species</label>
+            <input id="plant-species" type="text"
+                   placeholder="Example: Indoor plant">
+
+            <label>Watering Interval (days)</label>
+            <input id="watering-days" type="number"
+                   min="1" max="365" value="3" required>
+
+            <button type="submit" id="plant-submit">
+                Save Plant
             </button>
+        </form>
 
+        <p class="message" id="plant-message"></p>
+    </section>
+
+    <section class="panel">
+        <h2>🌱 My Plants</h2>
+        <div class="grid" id="plant-list">
+            <p class="empty">Loading plants...</p>
         </div>
+    </section>
 
+    <section class="panel">
+        <h2>🔔 Create Care Reminder</h2>
 
-        <p id="sound-status" class="form-message">
-            Sound is not enabled. Click the button above to activate alerts.
-        </p>
+        <form id="reminder-form">
+            <label>Select Plant</label>
+            <select id="reminder-plant" required>
+                <option value="">Loading plants...</option>
+            </select>
 
+            <label>Care Task</label>
+            <input id="reminder-task" type="text"
+                   placeholder="Example: Water the plant" required>
 
-        <button
-            id="stop-sound-button"
-            class="secondary-button"
-            type="button"
-            disabled
-        >
-            ⏹ Stop Sound
+            <label>Reminder Date</label>
+            <input id="reminder-date" type="date" required>
+
+            <label>Repeat Every (days, 0 for one-time)</label>
+            <input id="reminder-interval" type="number"
+                   min="0" max="365" value="0" required>
+
+            <button type="submit" id="reminder-submit">
+                Save Reminder
+            </button>
+        </form>
+
+        <p class="message" id="reminder-message"></p>
+    </section>
+
+    <section class="panel">
+        <h2>📋 My Care Reminders</h2>
+        <div id="reminder-list">
+            <p class="empty">Loading reminders...</p>
+        </div>
+    </section>
+
+    <section class="panel">
+        <h2>🔊 Reminder Sound Alerts</h2>
+        <p>Enable sound to hear an alert when a care reminder is due.</p>
+
+        <button type="button" id="notification-button">
+            Enable Sound Alerts
         </button>
 
+        <button type="button" class="stop"
+                id="stop-sound-button" disabled>
+            Stop Sound
+        </button>
 
-        <div id="reminder-list" class="reminder-list">
-
-            <p class="empty-state">
-                Your reminders will appear here.
-            </p>
-
-        </div>
-
-    </section>
-
-
-
-    <section class="closing-note">
-
-        <span>✿</span>
-
-        <h2>Little steps. Lush results.</h2>
-
-        <p>
-            Give your plants the care they deserve,
-            one day at a time.
+        <p id="sound-status" class="message">
+            Sound alerts are disabled.
         </p>
-
     </section>
 
 </main>
 
-
-
 <footer>
-
-    <a class="brand" href="/">
-        BOTANIX<span>.</span>
-    </a>
-
-    <p>
-        Made with care for every growing thing.
-    </p>
-
+    Botanix Plant Care Studio | Grow Healthy, Live Green 🌿
 </footer>
 
+<script>
+"use strict";
 
-<script src="{{ url_for('static', filename='script.js') }}"></script>
+document.addEventListener("DOMContentLoaded", function () {
+
+    var plants = [];
+    var reminders = [];
+    var soundEnabled = false;
+    var audioContext = null;
+    var soundTimer = null;
+
+    function el(id) {
+        return document.getElementById(id);
+    }
+
+    function today() {
+        var d = new Date();
+        return d.getFullYear() + "-" +
+            String(d.getMonth() + 1).padStart(2, "0") + "-" +
+            String(d.getDate()).padStart(2, "0");
+    }
+
+    function escapeHTML(value) {
+        return String(value == null ? "" : value).replace(
+            /[&<>"']/g,
+            function (c) {
+                return {
+                    "&": "&amp;",
+                    "<": "&lt;",
+                    ">": "&gt;",
+                    '"': "&quot;",
+                    "'": "&#39;"
+                }[c];
+            }
+        );
+    }
+
+    function showMessage(id, text, error) {
+        el(id).textContent = text;
+        el(id).style.color = error ? "#b33b32" : "#34744a";
+    }
+
+    function api(url, options) {
+        options = options || {};
+
+        var config = {
+            method: options.method || "GET",
+            headers: {
+                "Content-Type": "application/json"
+            }
+        };
+
+        if (options.body) {
+            config.body = options.body;
+        }
+
+        return fetch(url, config).then(function (response) {
+            return response.text().then(function (text) {
+                var data = {};
+
+                if (text) {
+                    try {
+                        data = JSON.parse(text);
+                    } catch (e) {
+                        throw new Error("Server returned an invalid response.");
+                    }
+                }
+
+                if (!response.ok) {
+                    throw new Error(data.error || "Server error: " + response.status);
+                }
+
+                return data;
+            });
+        });
+    }
+
+    function updateDashboard() {
+        el("plant-count").textContent = plants.length;
+        el("reminder-count").textContent = reminders.length;
+
+        var due = reminders.filter(function (r) {
+            return !r.completed && r.due_date <= today();
+        });
+
+        el("due-count").textContent = due.length;
+    }
+
+    function renderPlants() {
+        if (!plants.length) {
+            el("plant-list").innerHTML =
+                '<p class="empty">No plants yet. Add your first plant!</p>';
+        } else {
+            el("plant-list").innerHTML = plants.map(function (p) {
+                return '<article class="plant-card">' +
+                    '<div class="plant-icon">🪴</div>' +
+                    '<h3>' + escapeHTML(p.name) + '</h3>' +
+                    '<p>' + escapeHTML(p.species || "Plant") + '</p>' +
+                    '<p>Water every ' + Number(p.watering_days || 3) + ' days</p>' +
+                    '<button class="delete" type="button" data-delete-plant="' +
+                    escapeHTML(p.id) + '">Remove Plant</button>' +
+                    '</article>';
+            }).join("");
+        }
+
+        var select = el("reminder-plant");
+
+        select.innerHTML = '<option value="">Select a plant</option>' +
+            plants.map(function (p) {
+                return '<option value="' + escapeHTML(p.id) + '">' +
+                    escapeHTML(p.name) + '</option>';
+            }).join("");
+    }
+
+    function renderReminders() {
+        if (!reminders.length) {
+            el("reminder-list").innerHTML =
+                '<p class="empty">No reminders yet.</p>';
+        } else {
+            el("reminder-list").innerHTML = reminders.map(function (r) {
+                var due = !r.completed && r.due_date <= today();
+
+                return '<article class="reminder-card">' +
+                    '<h3>' + escapeHTML(r.task) + '</h3>' +
+                    '<p>Plant: ' + escapeHTML(r.plant_name) + '</p>' +
+                    '<p>Due date: ' + escapeHTML(r.due_date) + '</p>' +
+                    '<p>' + (r.completed ? '✅ Completed' :
+                        due ? '⚠️ Due now or overdue' : '🌿 Upcoming') + '</p>' +
+                    '<p>' + (Number(r.repeat_days) > 0 ?
+                        'Repeats every ' + Number(r.repeat_days) + ' days' :
+                        'One-time reminder') + '</p>' +
+                    (!r.completed ?
+                        '<button class="complete" type="button" data-complete="' +
+                        escapeHTML(r.id) + '">Mark Complete</button>' : '') +
+                    '<button class="delete" type="button" data-delete-reminder="' +
+                    escapeHTML(r.id) + '">Delete</button>' +
+                    '</article>';
+            }).join("");
+        }
+
+        updateDashboard();
+        checkDueReminders();
+    }
+
+    function loadPlants() {
+        return api("/api/plants").then(function (data) {
+            plants = Array.isArray(data) ? data : [];
+            renderPlants();
+            updateDashboard();
+        }).catch(function (error) {
+            showMessage("plant-message", error.message, true);
+        });
+    }
+
+    function loadReminders() {
+        return api("/api/reminders").then(function (data) {
+            reminders = Array.isArray(data) ? data : [];
+            renderReminders();
+        }).catch(function (error) {
+            showMessage("reminder-message", error.message, true);
+        });
+    }
+
+    function loadAll() {
+        return loadPlants().then(loadReminders);
+    }
+
+    function beep() {
+        try {
+            var Audio = window.AudioContext || window.webkitAudioContext;
+            if (!Audio) return;
+
+            if (!audioContext) audioContext = new Audio();
+
+            if (audioContext.state === "suspended") {
+                audioContext.resume();
+            }
+
+            var oscillator = audioContext.createOscillator();
+            var gain = audioContext.createGain();
+
+            oscillator.frequency.value = 880;
+            gain.gain.value = 0.12;
+
+            oscillator.connect(gain);
+            gain.connect(audioContext.destination);
+
+            oscillator.start();
+            oscillator.stop(audioContext.currentTime + 0.3);
+        } catch (error) {
+            console.log("Sound unavailable", error);
+        }
+    }
+
+    function stopSound() {
+        if (soundTimer) {
+            clearInterval(soundTimer);
+            soundTimer = null;
+        }
+
+        el("stop-sound-button").disabled = true;
+        el("sound-status").textContent = "Sound stopped.";
+    }
+
+    function checkDueReminders() {
+        var due = reminders.filter(function (r) {
+            return !r.completed && r.due_date <= today();
+        });
+
+        if (due.length && soundEnabled && !soundTimer) {
+            beep();
+            soundTimer = setInterval(beep, 2500);
+            el("stop-sound-button").disabled = false;
+            el("sound-status").textContent =
+                "A reminder is due. Sound is playing.";
+        }
+
+        if (!due.length && soundTimer) {
+            stopSound();
+            el("sound-status").textContent = "No pending reminders are due.";
+        }
+    }
+
+    el("today-date").textContent = new Date().toLocaleDateString(
+        "en-IN",
+        { weekday: "long", day: "numeric", month: "long", year: "numeric" }
+    );
+
+    el("reminder-date").value = today();
+
+    el("plant-form").addEventListener("submit", function (event) {
+        event.preventDefault();
+
+        var name = el("plant-name").value.trim();
+        var species = el("plant-species").value.trim();
+        var days = Number(el("watering-days").value);
+
+        if (!name || !Number.isInteger(days) || days < 1 || days > 365) {
+            showMessage("plant-message", "Enter a valid name and watering interval.", true);
+            return;
+        }
+
+        var button = el("plant-submit");
+        button.disabled = true;
+
+        api("/api/plants", {
+            method: "POST",
+            body: JSON.stringify({
+                name: name,
+                species: species,
+                watering_days: days
+            })
+        }).then(function () {
+            el("plant-form").reset();
+            el("watering-days").value = 3;
+            showMessage("plant-message", "Plant saved successfully!", false);
+            return loadAll();
+        }).catch(function (error) {
+            showMessage("plant-message", error.message, true);
+        }).finally(function () {
+            button.disabled = false;
+        });
+    });
+
+    el("reminder-form").addEventListener("submit", function (event) {
+        event.preventDefault();
+
+        var plantId = el("reminder-plant").value;
+        var task = el("reminder-task").value.trim();
+        var due = el("reminder-date").value;
+        var repeat = Number(el("reminder-interval").value);
+
+        if (!plantId || !task || !due ||
+            !Number.isInteger(repeat) || repeat < 0 || repeat > 365) {
+            showMessage("reminder-message", "Please fill all reminder details correctly.", true);
+            return;
+        }
+
+        var button = el("reminder-submit");
+        button.disabled = true;
+
+        api("/api/reminders", {
+            method: "POST",
+            body: JSON.stringify({
+                plant_id: plantId,
+                task: task,
+                due_date: due,
+                repeat_days: repeat
+            })
+        }).then(function () {
+            el("reminder-form").reset();
+            el("reminder-date").value = today();
+            el("reminder-interval").value = 0;
+            showMessage("reminder-message", "Reminder saved successfully!", false);
+            return loadReminders();
+        }).catch(function (error) {
+            showMessage("reminder-message", error.message, true);
+        }).finally(function () {
+            button.disabled = false;
+        });
+    });
+
+    el("plant-list").addEventListener("click", function (event) {
+        var button = event.target.closest("[data-delete-plant]");
+        if (!button) return;
+
+        if (!confirm("Remove this plant and its reminders?")) return;
+
+        api("/api/plants/" + encodeURIComponent(button.dataset.deletePlant), {
+            method: "DELETE"
+        }).then(loadAll).catch(function (error) {
+            alert(error.message);
+        });
+    });
+
+    el("reminder-list").addEventListener("click", function (event) {
+        var complete = event.target.closest("[data-complete]");
+        var remove = event.target.closest("[data-delete-reminder]");
+
+        if (complete) {
+            api("/api/reminders/" + encodeURIComponent(complete.dataset.complete) +
+                "/complete", { method: "POST" })
+                .then(loadReminders)
+                .catch(function (error) { alert(error.message); });
+        }
+
+        if (remove) {
+            if (!confirm("Delete this reminder?")) return;
+
+            api("/api/reminders/" + encodeURIComponent(remove.dataset.deleteReminder), {
+                method: "DELETE"
+            }).then(loadReminders).catch(function (error) {
+                alert(error.message);
+            });
+        }
+    });
+
+    el("notification-button").addEventListener("click", function () {
+        soundEnabled = true;
+
+        var Audio = window.AudioContext || window.webkitAudioContext;
+
+        if (Audio && !audioContext) {
+            audioContext = new Audio();
+        }
+
+        if (audioContext && audioContext.state === "suspended") {
+            audioContext.resume();
+        }
+
+        showMessage("reminder-message",
+            "Sound alerts enabled while this website is open.", false);
+
+        checkDueReminders();
+
+        if (!reminders.some(function (r) {
+            return !r.completed && r.due_date <= today();
+        })) {
+            beep();
+            el("sound-status").textContent = "Sound test successful. Alerts enabled.";
+        }
+    });
+
+    el("stop-sound-button").addEventListener("click", stopSound);
+
+    window.addEventListener("beforeunload", stopSound);
+
+    loadAll();
+
+    setInterval(loadAll, 60000);
+});
+</script>
 
 </body>
 </html>
-```
