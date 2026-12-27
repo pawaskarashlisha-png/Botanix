@@ -177,7 +177,7 @@ function renderPlants() {
 
     plantList.innerHTML = plants.map(plant => `
 
-        <article class="plant-card">
+        <article class="plant-card"> 
 
             <div class="plant-symbol">🪴</div>
 
