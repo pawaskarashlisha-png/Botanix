@@ -1,3 +1,4 @@
+```python
 import os
 import json
 import threading
@@ -17,7 +18,11 @@ lock = threading.RLock()
 def load_data():
     with lock:
         if not os.path.exists(DATA_FILE):
-            return {"plants": [], "reminders": [], "next_id": 1}
+            return {
+                "plants": [],
+                "reminders": [],
+                "next_id": 1
+            }
 
         try:
             with open(DATA_FILE, "r", encoding="utf-8") as file:
@@ -26,11 +31,17 @@ def load_data():
             data.setdefault("plants", [])
             data.setdefault("reminders", [])
             data.setdefault("next_id", 1)
+
             return data
 
         except (json.JSONDecodeError, OSError):
             app.logger.exception("Could not read Botanix data")
-            return {"plants": [], "reminders": [], "next_id": 1}
+
+            return {
+                "plants": [],
+                "reminders": [],
+                "next_id": 1
+            }
 
 
 def save_data(data):
@@ -50,6 +61,7 @@ def home():
 
 @app.route("/api/plants", methods=["GET", "POST"])
 def plants():
+
     if request.method == "GET":
         data = load_data()
         return jsonify(data["plants"])
@@ -57,6 +69,7 @@ def plants():
     data = request.get_json(silent=True) or {}
 
     name = str(data.get("name", "")).strip()
+    species = str(data.get("species", "")).strip()
     image = str(data.get("image", "")).strip()
 
     try:
@@ -71,6 +84,7 @@ def plants():
         return jsonify({"error": "Watering interval must be 1 to 365 days"}), 400
 
     with lock:
+
         stored = load_data()
 
         plant_id = stored["next_id"]
@@ -83,6 +97,7 @@ def plants():
         plant = {
             "id": plant_id,
             "name": name,
+            "species": species,
             "image": image,
             "watering_days": watering_days,
             "next_watering": next_date
@@ -90,7 +105,7 @@ def plants():
 
         stored["plants"].append(plant)
 
-        stored["reminders"].append({
+        reminder = {
             "id": stored["next_id"],
             "plant_id": plant_id,
             "plant_name": name,
@@ -98,9 +113,12 @@ def plants():
             "due_date": next_date,
             "repeat_days": watering_days,
             "completed": 0
-        })
+        }
 
         stored["next_id"] += 1
+
+        stored["reminders"].append(reminder)
+
         save_data(stored)
 
     return jsonify({
@@ -111,13 +129,16 @@ def plants():
 
 @app.route("/api/plants/<int:plant_id>", methods=["DELETE"])
 def delete_plant(plant_id):
+
     with lock:
+
         stored = load_data()
 
         original_count = len(stored["plants"])
 
         stored["plants"] = [
-            p for p in stored["plants"] if p["id"] != plant_id
+            p for p in stored["plants"]
+            if p["id"] != plant_id
         ]
 
         if len(stored["plants"]) == original_count:
@@ -130,13 +151,18 @@ def delete_plant(plant_id):
 
         save_data(stored)
 
-    return jsonify({"message": "Plant deleted successfully"})
+    return jsonify({
+        "message": "Plant deleted successfully"
+    })
 
 
 @app.route("/api/reminders", methods=["GET", "POST"])
 def reminders():
+
     if request.method == "GET":
+
         stored = load_data()
+
         return jsonify(sorted(
             stored["reminders"],
             key=lambda r: r["due_date"]
@@ -146,7 +172,14 @@ def reminders():
 
     try:
         plant_id = int(data.get("plant_id"))
-        repeat_days = int(data.get("repeat_days", 0))
+
+        repeat_days = int(
+            data.get(
+                "repeat_days",
+                data.get("interval_days", 0)
+            )
+        )
+
     except (TypeError, ValueError):
         return jsonify({"error": "Invalid reminder details"}), 400
 
@@ -165,6 +198,7 @@ def reminders():
         return jsonify({"error": "Invalid repeat interval"}), 400
 
     with lock:
+
         stored = load_data()
 
         plant = next(
@@ -189,6 +223,7 @@ def reminders():
         }
 
         stored["reminders"].append(reminder)
+
         save_data(stored)
 
     return jsonify({
@@ -199,7 +234,9 @@ def reminders():
 
 @app.route("/api/reminders/<int:reminder_id>/complete", methods=["POST"])
 def complete_reminder(reminder_id):
+
     with lock:
+
         stored = load_data()
 
         reminder = next(
@@ -210,25 +247,38 @@ def complete_reminder(reminder_id):
         if not reminder:
             return jsonify({"error": "Reminder not found"}), 404
 
-        if reminder["repeat_days"] > 0:
+        repeat_days = int(
+            reminder.get(
+                "repeat_days",
+                reminder.get("interval_days", 0)
+            )
+        )
+
+        if repeat_days > 0:
+
             next_date = (
-                date.today() +
-                timedelta(days=reminder["repeat_days"])
+                date.today() + timedelta(days=repeat_days)
             ).isoformat()
 
             reminder["due_date"] = next_date
             reminder["completed"] = 0
+
         else:
+
             reminder["completed"] = 1
 
         save_data(stored)
 
-    return jsonify({"message": "Reminder updated successfully"})
+    return jsonify({
+        "message": "Reminder updated successfully"
+    })
 
 
 @app.route("/api/reminders/<int:reminder_id>", methods=["DELETE"])
 def delete_reminder(reminder_id):
+
     with lock:
+
         stored = load_data()
 
         original_count = len(stored["reminders"])
@@ -243,12 +293,16 @@ def delete_reminder(reminder_id):
 
         save_data(stored)
 
-    return jsonify({"message": "Reminder deleted successfully"})
+    return jsonify({
+        "message": "Reminder deleted successfully"
+    })
 
 
 if __name__ == "__main__":
+
     app.run(
         host="0.0.0.0",
         port=int(os.environ.get("PORT", 5000)),
         debug=False
     )
+```
