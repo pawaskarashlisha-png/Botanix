@@ -28,16 +28,17 @@ let activeOscillators = [];
 
 // LOCAL DATE
 
-function getLocalDate() {
 
+function getLocalDate() {
     const today = new Date();
 
-    return (
-        `${today.getFullYear()}-` +
-        `${String(today.getMonth() + 1).padStart(2, "0")}-` +
-        `${String(today.getDate()).padStart(2, "0")}`
-    );
+    const year = today.getFullYear();
+    const month = String(today.getMonth() + 1).padStart(2, "0");
+    const day = String(today.getDate()).padStart(2, "0");
+
+    return year + "-" + month + "-" + day;
 }
+
 
 
 let localToday = getLocalDate();
