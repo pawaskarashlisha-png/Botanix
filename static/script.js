@@ -1,1051 +1,509 @@
 ```javascript
-const plantForm = document.getElementById("plant-form");
-const reminderForm = document.getElementById("reminder-form");
+(function () {
+    "use strict";
 
-const plantList = document.getElementById("plant-list");
-const reminderList = document.getElementById("reminder-list");
+    var plantForm = document.getElementById("plant-form");
+    var reminderForm = document.getElementById("reminder-form");
+    var plantList = document.getElementById("plant-list");
+    var reminderList = document.getElementById("reminder-list");
+    var plantSelect = document.getElementById("reminder-plant");
 
-const plantSelect = document.getElementById("reminder-plant");
+    var plants = [];
+    var reminders = [];
+    var audioContext = null;
+    var soundTimer = null;
+    var soundEnabled = false;
 
-const notificationButton =
-    document.getElementById("notification-button");
+    function byId(id) {
+        return document.getElementById(id);
+    }
 
-const stopSoundButton =
-    document.getElementById("stop-sound-button");
+    function todayDate() {
+        var d = new Date();
+        return d.getFullYear() + "-" +
+            String(d.getMonth() + 1).padStart(2, "0") + "-" +
+            String(d.getDate()).padStart(2, "0");
+    }
 
-const soundStatus =
-    document.getElementById("sound-status");
+    function message(id, text, error) {
+        var el = byId(id);
+        if (!el) return;
+        el.textContent = text;
+        el.style.color = error ? "#a33b32" : "#526c55";
+    }
 
+    function escapeHTML(value) {
+        return String(value == null ? "" : value).replace(/[&<>"']/g, function (ch) {
+            return {
+                "&": "&amp;",
+                "<": "&lt;",
+                ">": "&gt;",
+                '"': "&quot;",
+                "'": "&#39;"
+            }[ch];
+        });
+    }
 
-let plants = [];
-let reminders = [];
+    async function api(url, options) {
+        options = options || {};
 
-let audioContext = null;
-let soundEnabled = false;
-let soundInterval = null;
-let activeOscillators = [];
-
-
-// LOCAL DATE
-
-
-function getLocalDate() {
-    const today = new Date();
-
-    const year = today.getFullYear();
-    const month = String(today.getMonth() + 1).padStart(2, "0");
-    const day = String(today.getDate()).padStart(2, "0");
-
-    return year + "-" + month + "-" + day;
-}
-
-
-
-let localToday = getLocalDate();
-
-
-function updateDate() {
-
-    const today = new Date();
-
-    document.getElementById("today-date").textContent =
-        today.toLocaleDateString("en-IN", {
-            weekday: "long",
-            day: "numeric",
-            month: "long",
-            year: "numeric"
+        var response = await fetch(url, {
+            method: options.method || "GET",
+            headers: {
+                "Content-Type": "application/json"
+            },
+            body: options.body
         });
 
-    localToday = getLocalDate();
-}
-
-
-updateDate();
-
-document.getElementById("reminder-date").value = localToday;
-document.getElementById("reminder-date").min = localToday;
-
-
-// API FUNCTION
-
-async function api(url, options = {}) {
-
-    const response = await fetch(url, {
-
-        headers: {
-            "Content-Type": "application/json"
-        },
-
-        ...options
-
-    });
-
-    const data = await response.json();
-
-    if (!response.ok) {
-
-        throw new Error(
-            data.error || "Something went wrong."
-        );
-
-    }
-
-    return data;
-}
-
-
-// MESSAGE FUNCTION
-
-function showMessage(elementId, message, isError = false) {
-
-    const element = document.getElementById(elementId);
-
-    element.textContent = message;
-
-    element.style.color = isError
-        ? "#a33b32"
-        : "#526c55";
-}
-
-
-// LOAD PLANTS
-
-async function loadPlants() {
-
-    try {
-
-        plants = await api("/api/plants");
-
-        renderPlants();
-
-        updatePlantSelect();
-
-        updateDashboard();
-
-    } catch (error) {
-
-        showMessage(
-            "plant-message",
-            error.message,
-            true
-        );
-
-    }
-
-}
-
-
-// LOAD REMINDERS
-
-async function loadReminders() {
-
-    try {
-
-        reminders = await api("/api/reminders");
-
-        renderReminders();
-
-        updateDashboard();
-
-        checkNotifications();
-
-    } catch (error) {
-
-        showMessage(
-            "reminder-message",
-            error.message,
-            true
-        );
-
-    }
-
-}
-
-
-// DISPLAY PLANTS
-
-function renderPlants() {
-
-    if (plants.length === 0) {
-
-        plantList.innerHTML =
-            '<p class="empty-state">No plants yet. Add your first plant above!</p>';
-
-        return;
-
-    }
-
-    plantList.innerHTML = plants.map(plant => `
-
-        <article class="plant-card"> 
-
-            <div class="plant-symbol">🪴</div>
-
-            <h3>${escapeHTML(plant.name)}</h3>
-
-            <p>
-                ${escapeHTML(plant.species || "Your lovely plant")}
-            </p>
-
-            <button
-                class="delete-button"
-                data-delete-plant="${plant.id}"
-            >
-                Remove plant
-            </button>
-
-        </article>
-
-    `).join("");
-
-}
-
-
-// UPDATE PLANT DROPDOWN
-
-function updatePlantSelect() {
-
-    if (plants.length === 0) {
-
-        plantSelect.innerHTML =
-            '<option value="">Add a plant first</option>';
-
-        return;
-
-    }
-
-    plantSelect.innerHTML =
-
-        '<option value="">Select your plant</option>' +
-
-        plants.map(plant => `
-
-            <option value="${plant.id}">
-                ${escapeHTML(plant.name)}
-            </option>
-
-        `).join("");
-
-}
-
-
-// DISPLAY REMINDERS
-
-function renderReminders() {
-
-    if (reminders.length === 0) {
-
-        reminderList.innerHTML =
-            '<p class="empty-state">No reminders yet. Create your first care reminder!</p>';
-
-        return;
-
-    }
-
-    reminderList.innerHTML = reminders.map(reminder => {
-
-        const isCompleted = Number(reminder.completed) === 1;
-
-        const isDue = reminder.due_date <= localToday;
-
-        const repeatDays = Number(
-            reminder.repeat_days ??
-            reminder.interval_days ??
-            0
-        );
-
-        const dateText = new Date(
-            reminder.due_date + "T00:00:00"
-        ).toLocaleDateString("en-IN", {
-
-            day: "numeric",
-            month: "short",
-            year: "numeric"
-
-        });
-
-
-        return `
-
-            <article class="reminder-card">
-
-                <div>
-
-                    <h4>
-                        ${escapeHTML(reminder.task)}
-                        ·
-                        ${escapeHTML(reminder.plant_name)}
-                    </h4>
-
-                    <p>Due: ${dateText}</p>
-
-                    <p>
-                        ${
-                            isCompleted
-                                ? "✅ Completed"
-                                : isDue
-                                    ? "⚠️ Due now or overdue"
-                                    : "🌿 Upcoming care"
-                        }
-                    </p>
-
-                    <p>
-                        ${
-                            repeatDays > 0
-                                ? `Repeats every ${repeatDays} days`
-                                : "One-time reminder"
-                        }
-                    </p>
-
-                </div>
-
-
-                <div class="reminder-actions">
-
-                    ${
-                        !isCompleted
-                            ? `
-                                <button
-                                    class="complete-button"
-                                    data-complete="${reminder.id}"
-                                >
-                                    ${
-                                        repeatDays > 0
-                                            ? "Mark done & reschedule"
-                                            : "Complete"
-                                    }
-                                </button>
-                            `
-                            : ""
-                    }
-
-                    <button
-                        class="delete-button"
-                        data-delete-reminder="${reminder.id}"
-                    >
-                        Delete
-                    </button>
-
-                </div>
-
-            </article>
-
-        `;
-
-    }).join("");
-
-}
-
-
-// DASHBOARD
-
-function updateDashboard() {
-
-    document.getElementById("plant-count").textContent =
-        plants.length;
-
-    document.getElementById("reminder-count").textContent =
-        reminders.length;
-
-    const due = reminders.filter(reminder => {
-
-        return (
-            reminder.due_date <= localToday &&
-            Number(reminder.completed) !== 1
-        );
-
-    });
-
-    document.getElementById("due-count").textContent =
-        due.length;
-
-}
-
-
-// HTML SECURITY
-
-function escapeHTML(value) {
-
-    return String(value).replace(/[&<>"']/g, character => ({
-
-        "&": "&amp;",
-        "<": "&lt;",
-        ">": "&gt;",
-        '"': "&quot;",
-        "'": "&#39;"
-
-    })[character]);
-
-}
-
-
-// ADD PLANT
-
-plantForm.addEventListener("submit", async event => {
-
-    event.preventDefault();
-
-    const name =
-        document.getElementById("plant-name").value.trim();
-
-    const species =
-        document.getElementById("plant-species").value.trim();
-
-
-    if (!name) {
-
-        showMessage(
-            "plant-message",
-            "Please enter a plant name.",
-            true
-        );
-
-        return;
-
-    }
-
-
-    try {
-
-        await api("/api/plants", {
-
-            method: "POST",
-
-            body: JSON.stringify({
-
-                name,
-                species
-
-            })
-
-        });
-
-
-        plantForm.reset();
-
-        showMessage(
-            "plant-message",
-            "Your plant was added successfully!"
-        );
-
-        await loadPlants();
-
-        await loadReminders();
-
-    } catch (error) {
-
-        showMessage(
-            "plant-message",
-            error.message,
-            true
-        );
-
-    }
-
-});
-
-
-// ADD REMINDER
-
-reminderForm.addEventListener("submit", async event => {
-
-    event.preventDefault();
-
-
-    const plant_id =
-        document.getElementById("reminder-plant").value;
-
-    const task =
-        document.getElementById("reminder-task").value;
-
-    const due_date =
-        document.getElementById("reminder-date").value;
-
-    const repeat_days = Number(
-        document.getElementById("reminder-interval").value
-    );
-
-
-    if (!plant_id || !task || !due_date) {
-
-        showMessage(
-            "reminder-message",
-            "Please complete all reminder fields.",
-            true
-        );
-
-        return;
-
-    }
-
-
-    if (
-        !Number.isInteger(repeat_days) ||
-        repeat_days < 0 ||
-        repeat_days > 365
-    ) {
-
-        showMessage(
-            "reminder-message",
-            "Enter a valid repeat interval.",
-            true
-        );
-
-        return;
-
-    }
-
-
-    try {
-
-        await api("/api/reminders", {
-
-            method: "POST",
-
-            body: JSON.stringify({
-
-                plant_id,
-                task,
-                due_date,
-                repeat_days
-
-            })
-
-        });
-
-
-        reminderForm.reset();
-
-        document.getElementById("reminder-date").value =
-            localToday;
-
-        document.getElementById("reminder-interval").value = 3;
-
-
-        showMessage(
-            "reminder-message",
-            "Your reminder has been saved!"
-        );
-
-
-        await loadReminders();
-
-    } catch (error) {
-
-        showMessage(
-            "reminder-message",
-            error.message,
-            true
-        );
-
-    }
-
-});
-
-
-// DELETE PLANT
-
-plantList.addEventListener("click", async event => {
-
-    const button = event.target.closest("[data-delete-plant]");
-
-    if (!button) return;
-
-    if (!confirm("Remove this plant and its reminders?")) {
-        return;
-    }
-
-
-    try {
-
-        await api(
-            `/api/plants/${button.dataset.deletePlant}`,
-            {
-                method: "DELETE"
+        var text = await response.text();
+        var data = {};
+
+        if (text) {
+            try {
+                data = JSON.parse(text);
+            } catch (e) {
+                throw new Error("Invalid server response. Check Render logs.");
             }
-        );
-
-
-        await loadPlants();
-
-        await loadReminders();
-
-    } catch (error) {
-
-        alert(error.message);
-
-    }
-
-});
-
-
-// COMPLETE OR DELETE REMINDER
-
-reminderList.addEventListener("click", async event => {
-
-    const completeButton =
-        event.target.closest("[data-complete]");
-
-    const deleteButton =
-        event.target.closest("[data-delete-reminder]");
-
-
-    try {
-
-        if (completeButton) {
-
-            await api(
-
-                `/api/reminders/${completeButton.dataset.complete}/complete`,
-
-                {
-                    method: "POST"
-                }
-
-            );
-
-            await loadReminders();
-
         }
 
-
-        if (deleteButton) {
-
-            if (!confirm("Delete this reminder?")) {
-                return;
-            }
-
-
-            await api(
-
-                `/api/reminders/${deleteButton.dataset.deleteReminder}`,
-
-                {
-                    method: "DELETE"
-                }
-
-            );
-
-            await loadReminders();
-
-        }
-
-    } catch (error) {
-
-        alert(error.message);
-
-    }
-
-});
-
-
-// ========================================
-// SOUND NOTIFICATION SYSTEM
-// ========================================
-
-
-// UNLOCK AUDIO AFTER USER CLICK
-
-async function enableAudio() {
-
-    try {
-
-        const AudioContextClass =
-            window.AudioContext ||
-            window.webkitAudioContext;
-
-        if (!AudioContextClass) {
-
+        if (!response.ok) {
             throw new Error(
-                "Your browser does not support audio."
+                data.error || data.message || "Request failed: " + response.status
             );
-
         }
 
+        return data;
+    }
 
-        if (!audioContext) {
+    function getArray(data, key) {
+        if (Array.isArray(data)) return data;
+        if (data && Array.isArray(data[key])) return data[key];
+        return [];
+    }
 
-            audioContext = new AudioContextClass();
-
+    function updateDashboard() {
+        if (byId("plant-count")) {
+            byId("plant-count").textContent = plants.length;
         }
 
-
-        if (audioContext.state === "suspended") {
-
-            await audioContext.resume();
-
+        if (byId("reminder-count")) {
+            byId("reminder-count").textContent = reminders.length;
         }
 
-        soundEnabled = true;
+        var due = reminders.filter(function (r) {
+            return String(r.due_date || "") <= todayDate();
+        });
 
-        soundStatus.textContent =
-            "🔊 Sound alerts are enabled.";
-
-        return true;
-
-    } catch (error) {
-
-        soundStatus.textContent =
-            "Unable to enable sound. Please check your browser settings.";
-
-        return false;
-
-    }
-
-}
-
-
-// PLAY ONE BEEP
-
-function playBeep() {
-
-    if (!audioContext || !soundEnabled) {
-        return;
-    }
-
-
-    const oscillator = audioContext.createOscillator();
-
-    const gain = audioContext.createGain();
-
-
-    oscillator.type = "sine";
-
-    oscillator.frequency.setValueAtTime(
-        880,
-        audioContext.currentTime
-    );
-
-
-    gain.gain.setValueAtTime(
-        0.0001,
-        audioContext.currentTime
-    );
-
-    gain.gain.exponentialRampToValueAtTime(
-        0.25,
-        audioContext.currentTime + 0.05
-    );
-
-    gain.gain.exponentialRampToValueAtTime(
-        0.0001,
-        audioContext.currentTime + 0.5
-    );
-
-
-    oscillator.connect(gain);
-
-    gain.connect(audioContext.destination);
-
-
-    activeOscillators.push(oscillator);
-
-
-    oscillator.onended = () => {
-
-        activeOscillators =
-            activeOscillators.filter(item => item !== oscillator);
-
-    };
-
-
-    oscillator.start();
-
-    oscillator.stop(audioContext.currentTime + 0.5);
-
-}
-
-
-// START REPEATING SOUND
-
-function startAlertSound() {
-
-    if (!soundEnabled || !audioContext) {
-        return;
-    }
-
-    if (soundInterval) {
-        return;
-    }
-
-
-    playBeep();
-
-    soundInterval = setInterval(() => {
-
-        playBeep();
-
-    }, 1800);
-
-
-    stopSoundButton.disabled = false;
-
-    soundStatus.textContent =
-        "🔔 A plant reminder is due! Sound alert is playing.";
-
-}
-
-
-// STOP SOUND
-
-function stopAlertSound() {
-
-    if (soundInterval) {
-
-        clearInterval(soundInterval);
-
-        soundInterval = null;
-
-    }
-
-
-    activeOscillators.forEach(oscillator => {
-
-        try {
-            oscillator.stop();
-        } catch (error) {
-            // Oscillator may already have stopped.
+        if (byId("due-count")) {
+            byId("due-count").textContent = due.length;
         }
-
-    });
-
-
-    activeOscillators = [];
-
-    stopSoundButton.disabled = true;
-
-    soundStatus.textContent =
-        "Sound alert stopped.";
-
-}
-
-
-stopSoundButton.addEventListener(
-    "click",
-    stopAlertSound
-);
-
-
-// ENABLE SOUND AND BROWSER NOTIFICATIONS
-
-notificationButton.addEventListener("click", async () => {
-
-    const audioReady = await enableAudio();
-
-
-    if ("Notification" in window) {
-
-        try {
-
-            if (Notification.permission === "default") {
-
-                await Notification.requestPermission();
-
-            }
-
-        } catch (error) {
-
-            console.error(
-                "Notification permission error:",
-                error
-            );
-
-        }
-
     }
 
+    function renderPlants() {
+        if (!plantList) return;
 
-    if (!audioReady) {
-        return;
-    }
-
-
-    notificationButton.textContent =
-        "✓ Sound & Notifications Enabled";
-
-
-    checkNotifications();
-
-
-    const pendingSound =
-        localStorage.getItem("botanix-pending-sound");
-
-
-    if (pendingSound === "true") {
-
-        startAlertSound();
-
-        localStorage.removeItem("botanix-pending-sound");
-
-    } else {
-
-        soundStatus.textContent =
-            "🔊 Sound alerts are ready. You will hear an alert when a reminder is due.";
-
-    }
-
-});
-
-
-// CHECK DUE REMINDERS
-
-function checkNotifications() {
-
-    localToday = getLocalDate();
-
-    const notified = JSON.parse(
-
-        localStorage.getItem("botanix-notified") || "[]"
-
-    );
-
-
-    const dueReminders = reminders.filter(reminder => {
-
-        return (
-
-            reminder.due_date <= localToday &&
-
-            Number(reminder.completed) !== 1
-
-        );
-
-    });
-
-
-    const newReminders = [];
-
-
-    dueReminders.forEach(reminder => {
-
-        const key =
-            `${reminder.id}-${reminder.due_date}`;
-
-
-        if (notified.includes(key)) {
+        if (plants.length === 0) {
+            plantList.innerHTML =
+                '<p class="empty-state">No plants yet. Add your first plant above!</p>';
             return;
         }
 
+        plantList.innerHTML = plants.map(function (plant) {
+            return '<article class="plant-card">' +
+                '<div class="plant-symbol">🪴</div>' +
+                '<h3>' + escapeHTML(plant.name) + '</h3>' +
+                '<p>' + escapeHTML(plant.species || "Your lovely plant") + '</p>' +
+                '<button type="button" class="delete-button" data-delete-plant="' +
+                escapeHTML(plant.id) + '">Remove plant</button>' +
+                '</article>';
+        }).join("");
+    }
 
-        newReminders.push(reminder);
+    function updatePlantSelect() {
+        if (!plantSelect) return;
 
-
-        if (
-            "Notification" in window &&
-            Notification.permission === "granted"
-        ) {
-
-            try {
-
-                const notification = new Notification(
-                    "Botanix Plant Care Reminder 🌱",
-                    {
-
-                        body:
-                            `${reminder.task} your ${reminder.plant_name}!`,
-
-                        icon: "/static/favicon.ico"
-
-                    }
-                );
-
-
-                notification.onclick = () => {
-
-                    window.focus();
-
-                    document.getElementById("reminders").scrollIntoView();
-
-                    notification.close();
-
-                };
-
-            } catch (error) {
-
-                console.error(
-                    "Could not display notification:",
-                    error
-                );
-
-            }
-
+        if (plants.length === 0) {
+            plantSelect.innerHTML =
+                '<option value="">Add a plant first</option>';
+            return;
         }
 
+        plantSelect.innerHTML =
+            '<option value="">Select your plant</option>' +
+            plants.map(function (plant) {
+                return '<option value="' + escapeHTML(plant.id) + '">' +
+                    escapeHTML(plant.name) + '</option>';
+            }).join("");
+    }
 
-        notified.push(key);
+    function renderReminders() {
+        if (!reminderList) return;
 
-    });
+        if (reminders.length === 0) {
+            reminderList.innerHTML =
+                '<p class="empty-state">No reminders yet. Create your first care reminder!</p>';
+            return;
+        }
 
-
-    localStorage.setItem(
-        "botanix-notified",
-        JSON.stringify(notified)
-    );
-
-
-    if (newReminders.length > 0) {
-
-        if (soundEnabled) {
-
-            startAlertSound();
-
-        } else {
-
-            localStorage.setItem(
-                "botanix-pending-sound",
-                "true"
+        reminderList.innerHTML = reminders.map(function (r) {
+            var repeat = Number(
+                r.repeat_days != null ? r.repeat_days : r.interval_days || 0
             );
 
-            soundStatus.textContent =
-                "🔔 A reminder is due! Enable sound to hear the alert.";
+            var date = String(r.due_date || "");
+            var dateText = date;
 
+            var parts = date.split("-");
+            if (parts.length === 3) {
+                dateText = parts[2] + "-" + parts[1] + "-" + parts[0];
+            }
+
+            return '<article class="reminder-card">' +
+                '<div>' +
+                '<h4>' + escapeHTML(r.task) + ' · ' +
+                escapeHTML(r.plant_name || "Plant") + '</h4>' +
+                '<p>Due: ' + escapeHTML(dateText) + '</p>' +
+                '<p>' + (date <= todayDate() ?
+                    '⚠️ Due now or overdue' : '🌿 Upcoming care') + '</p>' +
+                '<p>' + (repeat > 0 ?
+                    'Repeats every ' + repeat + ' days' :
+                    'One-time reminder') + '</p>' +
+                '</div>' +
+                '<div class="reminder-actions">' +
+                '<button type="button" class="complete-button" data-complete="' +
+                escapeHTML(r.id) + '">' +
+                (repeat > 0 ? 'Mark done & reschedule' : 'Complete') +
+                '</button>' +
+                '<button type="button" class="delete-button" data-delete-reminder="' +
+                escapeHTML(r.id) + '">Delete</button>' +
+                '</div></article>';
+        }).join("");
+    }
+
+    async function loadPlants() {
+        try {
+            plants = getArray(await api("/api/plants"), "plants");
+            renderPlants();
+            updatePlantSelect();
+            updateDashboard();
+        } catch (error) {
+            message("plant-message", error.message, true);
+        }
+    }
+
+    async function loadReminders() {
+        try {
+            reminders = getArray(await api("/api/reminders"), "reminders");
+            renderReminders();
+            updateDashboard();
+            checkDueReminders();
+        } catch (error) {
+            message("reminder-message", error.message, true);
+        }
+    }
+
+    function beep() {
+        try {
+            var AudioCtor = window.AudioContext || window.webkitAudioContext;
+            if (!AudioCtor) return;
+
+            if (!audioContext) audioContext = new AudioCtor();
+
+            if (audioContext.state === "suspended") {
+                audioContext.resume();
+            }
+
+            var oscillator = audioContext.createOscillator();
+            var gain = audioContext.createGain();
+
+            oscillator.frequency.value = 880;
+            gain.gain.value = 0.12;
+
+            oscillator.connect(gain);
+            gain.connect(audioContext.destination);
+
+            oscillator.start();
+            oscillator.stop(audioContext.currentTime + 0.35);
+        } catch (error) {
+            console.warn("Sound could not play:", error);
+        }
+    }
+
+    function startSound() {
+        if (!soundEnabled || soundTimer) return;
+
+        beep();
+        soundTimer = setInterval(beep, 1800);
+
+        if (byId("stop-sound-button")) {
+            byId("stop-sound-button").disabled = false;
         }
 
+        if (byId("sound-status")) {
+            byId("sound-status").textContent = "A reminder is due. Sound is playing.";
+        }
     }
 
-}
+    function stopSound() {
+        if (soundTimer) {
+            clearInterval(soundTimer);
+            soundTimer = null;
+        }
 
+        if (byId("stop-sound-button")) {
+            byId("stop-sound-button").disabled = true;
+        }
 
-// PERIODIC REMINDER CHECK
-
-setInterval(async () => {
-
-    updateDate();
-
-    await loadReminders();
-
-}, 60000);
-
-
-// UPDATE WHEN USER RETURNS TO WEBSITE
-
-document.addEventListener("visibilitychange", async () => {
-
-    if (!document.hidden) {
-
-        updateDate();
-
-        await loadPlants();
-
-        await loadReminders();
-
+        if (byId("sound-status")) {
+            byId("sound-status").textContent = "Sound stopped.";
+        }
     }
 
-});
+    function checkDueReminders() {
+        var today = todayDate();
 
+        var due = reminders.filter(function (r) {
+            return String(r.due_date || "") <= today;
+        });
 
-// START BOTANIX
+        if (due.length && soundEnabled) {
+            startSound();
+        }
 
-async function startBotanix() {
+        if ("Notification" in window &&
+            Notification.permission === "granted") {
 
-    await loadPlants();
+            var notified = [];
 
-    await loadReminders();
+            try {
+                notified = JSON.parse(
+                    localStorage.getItem("botanix-notified") || "[]"
+                );
+            } catch (e) {
+                notified = [];
+            }
 
-    updateDashboard();
+            due.forEach(function (r) {
+                var key = String(r.id) + "-" + String(r.due_date);
 
-}
+                if (notified.indexOf(key) === -1) {
+                    new Notification("Botanix plant care reminder", {
+                        body: (r.task || "Care") +
+                            " for " + (r.plant_name || "your plant")
+                    });
 
+                    notified.push(key);
+                }
+            });
 
-startBotanix();
+            localStorage.setItem(
+                "botanix-notified",
+                JSON.stringify(notified)
+            );
+        }
+    }
+
+    if (byId("today-date")) {
+        byId("today-date").textContent =
+            new Date().toLocaleDateString("en-IN", {
+                weekday: "long",
+                day: "numeric",
+                month: "long",
+                year: "numeric"
+            });
+    }
+
+    if (byId("reminder-date")) {
+        byId("reminder-date").value = todayDate();
+        byId("reminder-date").min = todayDate();
+    }
+
+    if (plantForm) {
+        plantForm.addEventListener("submit", async function (event) {
+            event.preventDefault();
+
+            var name = byId("plant-name").value.trim();
+            var species = byId("plant-species").value.trim();
+
+            if (!name) {
+                message("plant-message", "Please enter a plant name.", true);
+                return;
+            }
+
+            var button = plantForm.querySelector('[type="submit"]');
+            if (button) button.disabled = true;
+
+            try {
+                await api("/api/plants", {
+                    method: "POST",
+                    body: JSON.stringify({
+                        name: name,
+                        species: species
+                    })
+                });
+
+                plantForm.reset();
+                message("plant-message", "Your plant was saved successfully!", false);
+                await loadPlants();
+
+            } catch (error) {
+                message("plant-message", error.message, true);
+            } finally {
+                if (button) button.disabled = false;
+            }
+        });
+    }
+
+    if (reminderForm) {
+        reminderForm.addEventListener("submit", async function (event) {
+            event.preventDefault();
+
+            var plantId = byId("reminder-plant").value;
+            var task = byId("reminder-task").value.trim();
+            var dueDate = byId("reminder-date").value;
+            var repeatDays = Number(byId("reminder-interval").value);
+
+            if (!plantId || !task || !dueDate) {
+                message("reminder-message",
+                    "Choose a plant, enter a task and select a date.", true);
+                return;
+            }
+
+            if (!Number.isInteger(repeatDays) || repeatDays < 0) {
+                message("reminder-message",
+                    "Enter zero or a positive whole number for repeat days.", true);
+                return;
+            }
+
+            var button = reminderForm.querySelector('[type="submit"]');
+            if (button) button.disabled = true;
+
+            try {
+                await api("/api/reminders", {
+                    method: "POST",
+                    body: JSON.stringify({
+                        plant_id: plantId,
+                        task: task,
+                        due_date: dueDate,
+                        repeat_days: repeatDays,
+                        interval_days: repeatDays
+                    })
+                });
+
+                reminderForm.reset();
+
+                byId("reminder-date").value = todayDate();
+                byId("reminder-interval").value = "3";
+
+                message("reminder-message",
+                    "Your reminder was saved successfully!", false);
+
+                await loadReminders();
+
+            } catch (error) {
+                message("reminder-message", error.message, true);
+            } finally {
+                if (button) button.disabled = false;
+            }
+        });
+    }
+
+    if (plantList) {
+        plantList.addEventListener("click", async function (event) {
+            var button = event.target.closest("[data-delete-plant]");
+            if (!button) return;
+
+            if (!confirm("Remove this plant and its reminders?")) return;
+
+            try {
+                await api("/api/plants/" +
+                    encodeURIComponent(button.dataset.deletePlant), {
+                    method: "DELETE"
+                });
+
+                await loadPlants();
+                await loadReminders();
+
+            } catch (error) {
+                alert(error.message);
+            }
+        });
+    }
+
+    if (reminderList) {
+        reminderList.addEventListener("click", async function (event) {
+            var completeButton = event.target.closest("[data-complete]");
+            var deleteButton = event.target.closest("[data-delete-reminder]");
+
+            try {
+                if (completeButton) {
+                    await api("/api/reminders/" +
+                        encodeURIComponent(completeButton.dataset.complete) +
+                        "/complete", {
+                        method: "POST"
+                    });
+
+                    await loadReminders();
+                }
+
+                if (deleteButton) {
+                    if (!confirm("Delete this reminder?")) return;
+
+                    await api("/api/reminders/" +
+                        encodeURIComponent(deleteButton.dataset.deleteReminder), {
+                        method: "DELETE"
+                    });
+
+                    await loadReminders();
+                }
+
+            } catch (error) {
+                alert(error.message);
+            }
+        });
+    }
+
+    if (byId("notification-button")) {
+        byId("notification-button").addEventListener("click", async function () {
+            soundEnabled = true;
+
+            try {
+                var AudioCtor = window.AudioContext || window.webkitAudioContext;
+                if (AudioCtor && !audioContext) {
+                    audioContext = new AudioCtor();
+                }
+
+                if (audioContext && audioContext.state === "suspended") {
+                    await audioContext.resume();
+                }
+            } catch (e) {}
+
+            if ("Notification" in window &&
+                Notification.permission === "default") {
+                try {
+                    await Notification.requestPermission();
+                } catch (e) {}
+            }
+
+            message("reminder-message",
+                "Sound alerts enabled while this website is open.", false);
+
+            checkDueReminders();
+        });
+    }
+
+    if (byId("stop-sound-button")) {
+        byId("stop-sound-button").addEventListener("click", stopSound);
+    }
+
+    window.addEventListener("beforeunload", stopSound);
+
+    loadPlants().then(loadReminders);
+
+    setInterval(function () {
+        loadPlants();
+        loadReminders();
+    }, 60000);
+
+})();
 ```
